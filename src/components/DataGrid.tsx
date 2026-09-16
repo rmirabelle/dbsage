@@ -1161,7 +1161,9 @@ export function DataGrid({
 
   const filterByColumn = useMemo(() => {
     const m = new Map<string, ColumnFilter>();
-    for (const f of filters) m.set(f.column, f);
+    /* A plain header filter wins over stacked relation filters on the same
+       column, so the header menu edits the value filter. */
+    for (const f of filters) if (!f.relation || !m.has(f.column)) m.set(f.column, f);
     return m;
   }, [filters]);
 

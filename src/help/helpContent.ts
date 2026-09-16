@@ -702,7 +702,7 @@ export const HELP_GROUPS: HelpGroup[] = [
               shot(
                 "table-overview",
                 "Table View showing rows and its toolbar",
-                "The toolbar handles schema editing, inserts, refresh, import, to Query, saved views, export, and the Inspector. to Query opens a new query tab with the SQL this view amounts to: its visible columns with their aliases, its filters, and its sort. With the Relations panel showing, the selected peek at each level rides along as a JSON column; see From a table view to a query. Paging controls stay at the bottom."
+                "The toolbar handles schema editing, inserts, refresh, import, to Query, saved views, export, and the Inspector. to Query opens a new query tab with the SQL this view amounts to: its visible columns with their aliases, its filters, and its sort. With the Relations panel showing, every open peek at each level rides along as a JSON column, or only the selected peek in Solo mode; see From a table view to a query. Paging controls stay at the bottom."
               ),
               {
                 type: "bullets",
@@ -1338,7 +1338,7 @@ export const HELP_GROUPS: HelpGroup[] = [
               shot(
                 "table-to-query",
                 "The query tab that to Query generated, with the table's filter in the WHERE clause and a Customer JSON column in the results",
-                "to Query opens a new query tab holding the SQL the table view amounts to. With the Relations panel showing, the selected peek at each level becomes a JSON column.",
+                "to Query opens a new query tab holding the SQL the table view amounts to. With the Relations panel showing, the open peeks at each level become JSON columns.",
                 "wide"
               ),
               {
@@ -1357,11 +1357,11 @@ export const HELP_GROUPS: HelpGroup[] = [
               {
                 type: "bullets",
                 items: [
-                  "With the Relations panel hidden, you get the plain table query. With it showing, the selected peek tab at each level is added as a column named after the tab.",
+                  "With the Relations panel hidden, you get the plain table query. With it showing, every open peek tab at each level is added as a column named after the tab. In Solo mode only the selected tab at that level is added.",
                   "A has-one peek becomes a JSON_OBJECT of its visible columns, with the peek's aliases as keys, its filters, its sort, and LIMIT 1.",
                   "A has-many peek becomes a JSON_ARRAYAGG of such objects with its filters. MySQL's JSON_ARRAYAGG accepts no ORDER BY, so a has-many peek's sort is not applied.",
                   "A selected nested peek appears as a key inside its parent's object. Each level gets its own table alias, so a self-relation still resolves.",
-                  "Hidden peek tabs and unselected sibling tabs are left out. Select the tabs you want at each level before choosing to Query.",
+                  "Hidden peek tabs are left out. Close the tabs you do not want, or turn on Solo and select one tab, before choosing to Query.",
                 ],
               },
             ],

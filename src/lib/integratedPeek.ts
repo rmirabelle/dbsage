@@ -1,4 +1,4 @@
-import type { IntegratedPeekState, RowRecord, Relation, TableViewSetup, PeekDescriptor } from "../types";
+import type { IntegratedPeekState, RowRecord, Relation, TableViewSetup, PeekDescriptor, PeekQuerySpec } from "../types";
 
 /** Read older saved window layouts as integrated tabs; never reopen OS windows. */
 export function restorePresetPeeks(setup: Pick<TableViewSetup, "peekAll" | "peeks">, table: string,
@@ -119,4 +119,26 @@ export function followIntegratedPeeks(peeks: IntegratedPeekState["peeks"], row: 
 /** Pointer coordinates include CSS zoom; stored panel heights do not. */
 export function resizeIntegratedPeek(startHeight: number, deltaY: number, scale: number, maxHeight: number, minSize = 140) {
   return Math.max(Math.min(minSize, maxHeight), Math.min(maxHeight, startHeight - deltaY / (scale || 1)));
+}
+
+/** The peeks at each level of an integrated-peek panel, nested ones
+ * included, as the query builder wants them. In Solo mode only the active
+ * tab counts; otherwise every open peek at that level rides along, even
+ * though the panel shows one tab at a time. A closed panel yields none. */
+export function peekQuerySpecs(state: IntegratedPeekState | null | undefined): PeekQuerySpec[] {
+  if (!state || state.closed) return [];
+  const active = state.peeks.find((p) => p.id === state.activeId) ?? state.peeks[0];
+  const chosen = state.solo ? (active ? [active] : []) : state.peeks;
+  return chosen.map((p) => ({
+    title: p.customTitle?.trim() || p.title,
+    table: p.target.table,
+    column: p.target.column,
+    sourceColumn: p.sourceColumn,
+    kind: p.kind ?? "has_many",
+    hiddenColumns: p.hiddenColumns ?? [],
+    filters: p.filters ?? [],
+    sort: p.sort ?? null,
+    columnAliases: p.columnAliases ?? {},
+    children: peekQuerySpecs(p.childPeekAll),
+  }));
 }

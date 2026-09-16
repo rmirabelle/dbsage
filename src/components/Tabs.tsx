@@ -935,7 +935,7 @@ function RowsTabBody({ tab }: { tab: RowsTab }) {
           disabled={!tab.data}
           className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-semibold bg-emerald-600 text-black hover:bg-emerald-500 transition-colors disabled:opacity-40"
           {...helpHandlers(relationsOpen
-            ? "Open a query tab with the SQL for this view and the selected relation peek at each level as a JSON column"
+            ? "Open a query tab with the SQL for this view and its relation peeks as JSON columns: every open peek at each level, or only the selected one in Solo mode"
             : "Open a query tab with the SQL for this view: its visible columns, filters, and sort")}
         >
           <Code size={16} weight="bold" />
@@ -1202,7 +1202,8 @@ function RowsTabBody({ tab }: { tab: RowsTab }) {
                       value: "",
                       relation: { table: t.table, column: t.column },
                     }
-                  : null
+                  : null,
+                { table: t.table, column: t.column }
               );
             }}
             onClose={() => setRelationsOpen(false)}

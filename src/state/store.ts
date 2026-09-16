@@ -17,8 +17,9 @@ import { useUi } from "./ui";
 import { analyzeQueryBundle } from "../lib/queryAnalysis";
 import { splitSqlStatements, returnsResultSet } from "../lib/splitSql";
 import { deleteRowsWithCascade, toIpcString } from "../lib/rowDelete";
+import { replaceFilterSlot } from "../lib/relationFilterToggle";
 import { invalidateRelatedExistence } from "../lib/relatedExistence";
-import { restoreIntegratedPeek, restorePresetPeeks } from "../lib/integratedPeek";
+import { peekQuerySpecs, restoreIntegratedPeek, restorePresetPeeks } from "../lib/integratedPeek";
 import { findSameRow } from "../lib/sameRow";
 import type {
   CascadeTarget,
@@ -29,7 +30,6 @@ import type {
   DatabaseTab,
   Folder,
   IntegratedPeekState,
-  PeekQuerySpec,
   ProfileView,
   QueryResult,
   QueryTab,
@@ -110,27 +110,6 @@ function drainColumnSetups(): Promise<void> {
 /** Finish queued automatic saves before exporting or replacing a database setup. */
 export async function flushColumnSetups() {
   while (savingColumnSetup || pendingColumnSetups.size) await drainColumnSetups();
-}
-
-/** The selected peek at each level of an integrated-peek panel, nested ones
- * included, as the query builder wants them. Only the active tab counts, so
- * the query mirrors what the panel shows; a closed panel yields none. */
-function peekQuerySpecs(state: IntegratedPeekState | null | undefined): PeekQuerySpec[] {
-  if (!state || state.closed) return [];
-  const active = state.peeks.find((p) => p.id === state.activeId) ?? state.peeks[0];
-  if (!active) return [];
-  return [active].map((p) => ({
-    title: p.customTitle?.trim() || p.title,
-    table: p.target.table,
-    column: p.target.column,
-    sourceColumn: p.sourceColumn,
-    kind: p.kind ?? "has_many",
-    hiddenColumns: p.hiddenColumns ?? [],
-    filters: p.filters ?? [],
-    sort: p.sort ?? null,
-    columnAliases: p.columnAliases ?? {},
-    children: peekQuerySpecs(p.childPeekAll),
-  }));
 }
 
 /** Coalesce rapid resize/view updates and keep older snapshots from overwriting newer ones. */
@@ -501,7 +480,14 @@ interface Store {
   countExactRows: (tabId: string) => Promise<void>;
 
   setRowsSort: (tabId: string, sort: SortSpec | null) => Promise<void>;
-  setRowsFilter: (tabId: string, column: string, filter: ColumnFilter | null) => Promise<void>;
+  /** Set (or clear, with null) a column filter. Pass `relation` for a
+   * relation (WITH / WITHOUT) filter so it only replaces its own slot. */
+  setRowsFilter: (
+    tabId: string,
+    column: string,
+    filter: ColumnFilter | null,
+    relation?: { table: string; column: string } | null
+  ) => Promise<void>;
   /** Drop every column filter, restore hidden columns, and reload. */
   clearRowsFilters: (tabId: string) => Promise<void>;
   setHiddenColumns: (tabId: string, hidden: string[]) => void;
@@ -1737,6 +1723,7 @@ export const useStore = create<Store>((set, get) => ({
         sort: tab.sort,
         filters: tab.filters,
         peeks,
+        limit: tab.pageSize,
       });
       const queryTabId = get().openQuery(tab.profileId, tab.profileName, tab.database);
       set((s) => ({
@@ -2576,12 +2563,11 @@ export const useStore = create<Store>((set, get) => ({
     await loadTabPage(tabId, 1, set, get);
   },
 
-  setRowsFilter: async (tabId, column, filter) => {
+  setRowsFilter: async (tabId, column, filter, relation) => {
     set((s) => ({
       tabs: s.tabs.map((t) => {
         if (t.id !== tabId || t.kind !== "rows") return t;
-        const without = t.filters.filter((f) => f.column !== column);
-        const next = filter ? [...without, filter] : without;
+        const next = replaceFilterSlot(t.filters, column, filter, relation);
         return { ...t, filters: next, page: 1, exactTotal: null };
       }),
     }));

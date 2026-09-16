@@ -550,6 +550,7 @@ pub async fn render_table_sql(
     sort: Option<SortSpec>,
     filters: Option<Vec<ColumnFilter>>,
     peeks: Option<Vec<PeekSpec>>,
+    limit: Option<u64>,
 ) -> AppResult<String> {
     let pool = pool_for(&state, &profile_id).await?;
     let table_columns = fetch_columns(&pool, &database, &table).await?;
@@ -607,6 +608,10 @@ pub async fn render_table_sql(
             SortDirection::Desc => "DESC",
         };
         sql.push_str(&format!("\nORDER BY {} {dir}", quote_ident(&s.column)));
+    }
+    /* The view's page size, so the query returns the same row count. */
+    if let Some(n) = limit.filter(|n| *n > 0) {
+        sql.push_str(&format!("\nLIMIT {n}"));
     }
     Ok(sql)
 }

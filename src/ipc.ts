@@ -93,6 +93,8 @@ export const ipc = {
     filters: ColumnFilter[];
     /** Open relation peeks to render as JSON columns; nested peeks inside. */
     peeks: PeekQuerySpec[];
+    /** The view's page size, rendered as a LIMIT clause. */
+    limit: number | null;
   }) => invoke<string>("render_table_sql", args),
 
   fetchRows: (args: {

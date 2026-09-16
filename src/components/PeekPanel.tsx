@@ -4,6 +4,7 @@ import { PeekDepth, peekDepthColor } from "./PeekDepth";
 import { findPeekLocation, type PeekLocation } from "../lib/peekNavigation";
 import { PeekNavigation, revealPeekRows } from "./PeekNavigation";
 import { toggleIntegratedPeek, setIntegratedPeekSolo } from "../lib/integratedPeek";
+import { replaceFilterSlot } from "../lib/relationFilterToggle";
 import {
   ArrowSquareOut,
   Binoculars,
@@ -268,12 +269,15 @@ export function PeekPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, database, target.table, filtersKey, reloadKey, inheritedReload, ancestorBusy]);
 
-  const onFilterChange = (column: string, filter: ColumnFilter | null) =>
+  const onFilterChange = (
+    column: string,
+    filter: ColumnFilter | null,
+    relation?: { table: string; column: string } | null,
+  ) =>
     setExtraFilters((prev) => {
       /* The match column is fixed by the peek itself. */
       if (column === target.column) return prev;
-      const rest = prev.filter((f) => f.column !== column);
-      return filter ? [...rest, filter] : rest;
+      return replaceFilterSlot(prev, column, filter, relation);
     });
 
   /* Relations for this peek's OWN table, so it can itself be peeked from. */
@@ -630,7 +634,8 @@ export function PeekPanel({
                     value: "",
                     relation: { table: t.table, column: t.column },
                   }
-                : null
+                : null,
+              { table: t.table, column: t.column }
             )
           }
           onClose={() => setRelationsOpen(false)}
