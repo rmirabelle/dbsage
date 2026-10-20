@@ -9,6 +9,7 @@ import { HelpWindow } from "./components/HelpWindow";
 import { TornTabWindow } from "./components/TornTabWindow";
 import { SplashScreen } from "./components/SplashScreen";
 import "./lib/horizontalWheel";
+import "./lib/browserDefaults";
 import "./index.css";
 
 /** Secondary windows share this bundle; the window label tells us the role.
