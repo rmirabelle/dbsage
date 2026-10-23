@@ -162,9 +162,18 @@ fn decode_column(row: &MySqlRow, i: usize, ty: &str) -> Value {
 
         "YEAR" => try_get::<u16>(row, i).map(|y| json!(y)).unwrap_or(Value::Null),
 
+        // Binary-collation text (e.g. remote SHOW DATABASES) shows as text; true binary as base64.
         "BLOB" | "TINYBLOB" | "MEDIUMBLOB" | "LONGBLOB" | "VARBINARY" | "BINARY" => {
             try_get::<Vec<u8>>(row, i)
-                .map(|b| Value::String(base64::engine::general_purpose::STANDARD.encode(&b)))
+                .map(|b| match String::from_utf8(b) {
+                    Ok(s) if !s.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n' | '\r')) => {
+                        Value::String(s)
+                    }
+                    Ok(s) => Value::String(base64::engine::general_purpose::STANDARD.encode(s)),
+                    Err(e) => Value::String(
+                        base64::engine::general_purpose::STANDARD.encode(e.into_bytes()),
+                    ),
+                })
                 .unwrap_or(Value::Null)
         }
 
