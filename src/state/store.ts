@@ -15,7 +15,7 @@ import {
 import { notifyError, notifySuccess, notifyInfo } from "./notify";
 import { useUi } from "./ui";
 import { analyzeQueryBundle } from "../lib/queryAnalysis";
-import { splitSqlStatements, returnsResultSet } from "../lib/splitSql";
+import { prepareSqlScript, returnsResultSet } from "../lib/splitSql";
 import { deleteRowsWithCascade, toIpcString } from "../lib/rowDelete";
 import { replaceFilterSlot } from "../lib/relationFilterToggle";
 import { invalidateRelatedExistence } from "../lib/relatedExistence";
@@ -1831,7 +1831,8 @@ export const useStore = create<Store>((set, get) => ({
     const tab = get().tabs.find((t) => t.id === tabId);
     if (!tab || tab.kind !== "query" || tab.loading) return;
     const sqlAtExecute = sql ?? tab.sql;
-    if (!sqlAtExecute.trim()) return;
+    const { serverSql, statements } = prepareSqlScript(sqlAtExecute);
+    if (!serverSql.trim()) return;
     const startedAt = Date.now();
     set((s) => ({
       tabs: s.tabs.map((t) =>
@@ -1887,7 +1888,7 @@ export const useStore = create<Store>((set, get) => ({
       const result = await ipc.executeQuery({
         profileId: tab.profileId,
         database: tab.database,
-        sql: sqlAtExecute,
+        sql: serverSql,
         token: tabId,
         maxRows: tab.maxRows,
       });
@@ -1910,11 +1911,10 @@ export const useStore = create<Store>((set, get) => ({
       /* Only announce affected rows for a pure DML/DDL run — when a result-set
          statement is present (even one that returned zero rows), the grid is
          the feedback. */
-      const stmts = splitSqlStatements(sqlAtExecute);
       if (
         result.results.length > 0 &&
         result.results.every((r) => r.rowsAffected != null) &&
-        !(stmts.length === result.results.length && stmts.some(returnsResultSet))
+        !(statements.length === result.results.length && statements.some(returnsResultSet))
       ) {
         const affected = result.results.reduce(
           (n, r) => n + (r.rowsAffected ?? 0),

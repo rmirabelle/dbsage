@@ -1163,6 +1163,8 @@ export const HELP_GROUPS: HelpGroup[] = [
                 type: "bullets",
                 items: [
                   "Multi-statement SQL produces numbered result-set tabs with row or affected-row summaries.",
+                  "To define a stored procedure, put DELIMITER $$ on its own line before CREATE PROCEDURE, end the definition with END$$, then put DELIMITER ; on its own line. Keep the semicolons inside the procedure body.",
+                  "Run CALL and the SELECT that reads its OUT variable together. For example, CALL my_proc(@answer); followed by SELECT @answer; uses the same MySQL session for both statements.",
                   "Max rows protects the app from accidentally fetching a huge result. A capped result is clearly marked.",
                   "Query results share the table grid's sorting, filters, column visibility, row selection, Export, and Inspector tools. Right-click does nothing on result rows, and only one cell can be highlighted at a time; whole rows still select as ranges.",
                   "With a cell selected, a copy button appears in the results toolbar. It copies the cell's value as the Inspector would show it.",

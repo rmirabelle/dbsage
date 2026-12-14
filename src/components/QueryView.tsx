@@ -38,7 +38,7 @@ import { AsJsonDialog, type JsonSnippetMode } from "./AsJsonDialog";
 import { compactDisplay, extractJsonCandidates } from "../lib/jsonPath";
 import { formatSql, type FormatStyle } from "../lib/formatSql";
 import {
-  splitSqlStatements,
+  prepareSqlScript,
   returnsResultSet,
   statementPreview,
 } from "../lib/splitSql";
@@ -335,7 +335,7 @@ export function QueryView({ tab }: { tab: QueryTab }) {
      statement with no result set ("N rows affected"). When the split doesn't
      line up with the server's statement count, labeling degrades gracefully. */
   const stmts = useMemo(
-    () => (tab.resultSql ? splitSqlStatements(tab.resultSql) : NO_STMTS),
+    () => (tab.resultSql ? prepareSqlScript(tab.resultSql).statements : NO_STMTS),
     [tab.resultSql]
   );
   const stmtFor = (i: number): string | null =>
