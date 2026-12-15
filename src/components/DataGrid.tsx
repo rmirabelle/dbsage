@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ipc } from "../ipc";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -106,7 +106,12 @@ function canSuggestValues(columnType: string): boolean {
   return base.length > 0 && !NO_SUGGEST_TYPES.has(base);
 }
 
+export interface DataGridHandle {
+  copySelectedResultRows: () => void;
+}
+
 interface Props {
+  ref?: React.Ref<DataGridHandle>;
   columns: ColumnInfo[];
   rows: RowRecord[];
   offset: number;
@@ -296,6 +301,7 @@ type DisplayRow =
 const EMPTY_ALIASES: Record<string, string> = {};
 
 export function DataGrid({
+  ref,
   columns,
   rows,
   offset,
@@ -537,27 +543,26 @@ export function DataGrid({
      (e.g. carried into a torn-off window) survives. A ref holds the identity
      seen last render; it starts at the mount values so the first run is a
      no-op. */
-  /* Clear transient selection/edit state only when the VIEW actually changes —
-     columns, page (offset), sort, or filters. Keying on these props (not the
-     `rows` array reference) means re-applying the same page's data — a torn-off
-     window seeding from its tab, a same-view reload, StrictMode's double-invoke
-     — does NOT wipe a persisted selection, while a real page/sort/filter change
-     still does. */
+  /** Table reloads preserve selection on the same page. Query grids also
+   * receive the unfiltered result rows, whose identity changes when a new
+   * result replaces the one the selected row indices belonged to. */
   const viewKey = `${columnKey}|${offset}|${JSON.stringify(sort)}|${JSON.stringify(
     filters
   )}`;
-  const clearGuardRef = useRef(viewKey);
+  const clearGuardRef = useRef({ viewKey, suggestRows });
   useEffect(() => {
-    if (clearGuardRef.current === viewKey) return;
-    clearGuardRef.current = viewKey;
+    const previous = clearGuardRef.current;
+    if (previous.viewKey === viewKey && previous.suggestRows === suggestRows) return;
+    clearGuardRef.current = { viewKey, suggestRows };
     setSelectedRows(new Set());
+    setRowMenu(null);
     setAnchor(null);
     setEditing(null);
     setCellSel(null);
     setBatch(null);
     deselectClickRef.current = null;
     draggingRef.current = null;
-  }, [viewKey]);
+  }, [viewKey, suggestRows]);
 
   /* Draft rows survive hide/show-column changes so a required hidden column
      can be revealed and completed. Page/sort/filter/schema changes cancel the
@@ -609,6 +614,7 @@ export function DataGrid({
   const handleRowMouseDown = (index: number, e: React.MouseEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    scrollRef.current?.focus({ preventScroll: true });
     draggingRef.current = null;
     if (batch) cancelBatch();
     if (cellSel) {
@@ -1043,6 +1049,10 @@ export function DataGrid({
     if (!copyTarget && !resultCopy && !onDeleteRows && !canDuplicateRows) return;
     e.preventDefault();
     e.stopPropagation();
+    if (clearActiveCellOnRowSelect) {
+      setCellSel(null);
+      onActiveCellChange(null);
+    }
     let indices: number[];
     if (selectedRows.has(index)) {
       indices = [...selectedRows].sort((a, b) => a - b);
@@ -1121,6 +1131,10 @@ export function DataGrid({
     indices: number[]
   ) => {
     setRowMenu(null);
+    if (visibleColumns.length === 0) {
+      notifyInfo("Show a column to copy row values");
+      return;
+    }
     const picked = indices
       .map((i) => rows[i])
       .filter((r): r is RowRecord => r != null);
@@ -1135,6 +1149,13 @@ export function DataGrid({
       notifyError("Could not copy to the clipboard");
     }
   };
+
+  const copySelectedResultRows = () => {
+    if (resultCopy && selectedRows.size > 0) {
+      void copyResultsAs("tsv", "tab-delimited text", [...selectedRows].sort((a, b) => a - b));
+    }
+  };
+  useImperativeHandle(ref, () => ({ copySelectedResultRows }));
 
   const beginEdit = (rowIndex: number, col: ColumnInfo) => {
     if (!editable) return;
@@ -1266,7 +1287,8 @@ export function DataGrid({
 
     if ((e.ctrlKey || e.metaKey) && (e.key === "c" || e.key === "C")) {
       e.preventDefault();
-      void copySelectedCells();
+      if (resultCopy && selectedRows.size > 0) copySelectedResultRows();
+      else void copySelectedCells();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && (e.key === "v" || e.key === "V")) {

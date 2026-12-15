@@ -22,7 +22,7 @@ import clsx from "clsx";
 import { useStore, isQueryTabDirty } from "../state/store";
 import { notifyError } from "../state/notify";
 import { ipc } from "../ipc";
-import { DataGrid } from "./DataGrid";
+import { DataGrid, type DataGridHandle } from "./DataGrid";
 import { StyledSelect } from "./StyledSelect";
 import { ExpandedPanel, formatValue } from "./ExpandedPanel";
 import { QueryParamsDialog } from "./QueryParamsDialog";
@@ -101,6 +101,7 @@ export function QueryView({ tab }: { tab: QueryTab }) {
     column: string;
   } | null>(null);
   const [selectedRows, setSelectedRows] = useState<number[]>([]);
+  const gridRef = useRef<DataGridHandle>(null);
 
   /* Select-list stars the toolbar can expand into explicit column lists. */
   const stars = useMemo(() => findSelectStars(tab.sql), [tab.sql]);
@@ -351,6 +352,7 @@ export function QueryView({ tab }: { tab: QueryTab }) {
   /* Switching sets also resets the per-set view state — sort/filter/hidden
      columns target the outgoing set's columns. */
   const selectSet = (i: number) => {
+    if (i === clampedSetIndex) return;
     setActiveSetIndex(i);
     setSort(null);
     setFilters([]);
@@ -823,7 +825,7 @@ export function QueryView({ tab }: { tab: QueryTab }) {
           </button>
         )}
 
-        {activeCell && hasResultSet && (
+        {activeCell && selectedRows.length === 0 && hasResultSet && (
           <button
             data-el="query-copy-cell-btn"
             onClick={() => void copyActiveCell()}
@@ -835,7 +837,18 @@ export function QueryView({ tab }: { tab: QueryTab }) {
           </button>
         )}
 
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
+          {hasResultSet && selectedRows.length > 0 && (
+            <button
+              data-el="query-copy-rows-btn"
+              onClick={() => gridRef.current?.copySelectedResultRows()}
+              {...helpHandlers("Copy selected rows and visible column headers as tab-delimited text (Ctrl+C)")}
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-semibold bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+            >
+              <Copy size={16} className="text-emerald-300" />
+              {selectedRows.length === 1 ? "Copy row" : "Copy rows"}
+            </button>
+          )}
           <ExportButton
             database={tab.database}
             columns={activeSet?.columns ?? []}
@@ -903,6 +916,8 @@ export function QueryView({ tab }: { tab: QueryTab }) {
           onContextMenu={(e) => e.preventDefault()}
         >
           <DataGrid
+            ref={gridRef}
+            resultCopy
             hideValueTooltip
             columns={activeSet.columns}
             rows={viewRows}
